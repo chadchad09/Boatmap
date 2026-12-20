@@ -8,7 +8,7 @@
 html,body{height:100%;margin:0;font-family:system-ui,sans-serif;background:#111}
 #map{position:absolute;inset:0;top:64px}
 #bar{position:absolute;top:0;left:0;right:0;height:64px;background:#0b1620;color:#fff;display:flex;z-index:1000;overflow:hidden}
-#bar div{flex:1;padding:4px 8px;border-right:1px solid #223;min-width:0}
+#bar div{flex:1;overflow:hidden;padding:4px 8px;border-right:1px solid #223;min-width:0}
 #bar small{display:block;color:#8ab;font-size:11px}#bar b{font-size:22px;white-space:nowrap}
 #btns{position:absolute;right:8px;top:76px;z-index:1000;display:flex;flex-direction:column;gap:8px}
 #btns button{width:56px;height:56px;border-radius:12px;border:2px solid #fff;background:#0b1620cc;color:#fff;font-size:11px;line-height:1.1}
@@ -25,17 +25,17 @@ body.night #bar,body.night #panel{filter:sepia(1) hue-rotate(-50deg) saturate(4)
 <div id="bar">
 <div><small id="uL">SPEED mph</small><b id="spd">--</b></div>
 <div><small>HEADING</small><b id="hdg">--</b></div>
-<div><small id="tgtL">POSITION</small><b id="pos" style="font-size:14px">waiting for GPS…</b></div>
+<div style="flex:2"><small id="tgtL">POSITION</small><b id="pos" style="font-size:13px;line-height:1.1">waiting for GPS…</b></div>
 <div><small>TRIP</small><b id="trip">0</b></div>
 <div><small>GPS ±</small><b id="acc">--</b></div>
 </div>
 <div id="map"></div><div id="alarm"></div>
 <div id="btns">
-<button id="bLay">MAP<br>layer</button><button id="bFol" class="on">FOLLOW</button>
+<button id="bFol" class="on">FOLLOW</button>
 <button id="bRec">REC<br>track</button><button id="bMark">MARK<br>here</button>
-<button id="bMob" class="mob">MOB</button><button id="bList">LISTS</button>
-<button id="bDl">OFFLINE<br>area</button><button id="bAnc">ANCHOR<br>alarm</button>
-<button id="bMea">MEASURE</button><button id="bNight">NIGHT</button><button id="bUnit">mph/kn</button>
+<button id="bList">LISTS</button>
+<button id="bDl">OFFLINE<br>area</button>
+
 </div>
 <div id="panel"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
@@ -43,7 +43,7 @@ body.night #bar,body.night #panel{filter:sepia(1) hue-rotate(-50deg) saturate(4)
 const $=id=>document.getElementById(id);
 const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let wps=ld('wps',[]),tracks=ld('tracks',[]),cur=ld('cur',[]),kn=ld('kn',false),goto_=null,pos=null,hdg=0,follow=true,rec=false,anchor=null,measure=null,mpts=[],trip=0,lastP=null;
+let wps=ld('wps',[]),tracks=ld('tracks',[]),cur=ld('cur',[]),kn=false,goto_=null,pos=null,hdg=0,follow=true,rec=false,anchor=null,measure=null,mpts=[],trip=0,lastP=null;
 // ---- tile cache (IndexedDB) ----
 const DB=new Promise(r=>{const q=indexedDB.open('tiles',1);q.onupgradeneeded=()=>q.result.createObjectStore('t');q.onsuccess=()=>r(q.result)});
 const dget=async k=>{const d=await DB;return new Promise(r=>{const q=d.transaction('t').objectStore('t').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()})};
@@ -85,8 +85,8 @@ if(follow)map.setView(pos,map.getZoom(),{animate:false});
 nav(c.speed||0);if(anchor){const d=dist(anchor.c,pos);if(d>anchor.r)ring('ANCHOR DRAGGING! '+fd(d)+' from anchor point')}
 },e=>{$('pos').textContent='GPS: '+e.message},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
 function nav(sp){if(!pos)return;if(goto_){const w=wps.find(x=>x.id==goto_);if(!w){goto_=null;return}const t=[w.lat,w.lng],d=dist(pos,t);gl.setLatLngs([pos,t]);
-$('tgtL').textContent='TO '+w.name+' · BRG '+Math.round(brg(pos,t))+'°'+(sp>.5?' · ETA '+Math.round(d/sp/60)+'m':'');$('pos').textContent=fd(d);$('pos').style.fontSize='22px'}
-else{gl.setLatLngs([]);$('tgtL').textContent='POSITION';$('pos').style.fontSize='14px';$('pos').textContent=ll(pos)}}
+$('tgtL').textContent='TO '+w.name+' · BRG '+Math.round(brg(pos,t))+'°'+(sp>.5?' · ETA '+Math.round(d/sp/60)+'m':'');$('pos').textContent=fd(d);$('pos').style.fontSize='18px'}
+else{gl.setLatLngs([]);$('tgtL').textContent='POSITION';$('pos').style.fontSize='13px';$('pos').innerHTML=pos[0].toFixed(5)+'<br>'+pos[1].toFixed(5)}}
 try{navigator.wakeLock.request('screen')}catch(e){}
 document.addEventListener('visibilitychange',()=>{try{navigator.wakeLock.request('screen')}catch(e){}});
 // ---- alarm ----
@@ -96,7 +96,6 @@ $('alarm').onclick=()=>$('alarm').style.display='none';
 // ---- waypoints ----
 function addWp(p,type,name){const id=Date.now();wps.push({id,lat:p[0],lng:p[1],type:type||'other',name:name||('WPT '+(wps.length+1)),note:''});draw();return id}
 $('bMark').onclick=()=>{const p=pos||[map.getCenter().lat,map.getCenter().lng];const id=addWp(p);wpPanel(id)};
-$('bMob').onclick=()=>{if(!pos){ring('MOB: no GPS fix yet');return}const id=addWp(pos,'mob','MOB '+new Date().toLocaleTimeString());goto_=id;draw();ring('MAN OVERBOARD marked. Navigating to it.')};
 map.on('contextmenu',e=>{const id=addWp([e.latlng.lat,e.latlng.lng]);wpPanel(id)});
 const P=$('panel');function show(h){P.innerHTML=h+'<button onclick="hide()">Close</button>';P.style.display='block'}function hide(){P.style.display='none'}
 function wpPanel(id){const w=wps.find(x=>x.id==id);show('<h3>'+ICONS[w.type]+' '+w.name+'</h3><div>'+ll([w.lat,w.lng])+(pos?' · '+fd(dist(pos,[w.lat,w.lng]))+' @ '+Math.round(brg(pos,[w.lat,w.lng]))+'°':'')+'</div><div>'+Object.keys(ICONS).map(t=>'<button onclick="setT('+id+',\''+t+'\')">'+ICONS[t]+'</button>').join('')+'</div><div><button onclick="ren('+id+')">Rename</button><button onclick="note('+id+')">Note</button><button onclick="go('+id+')">GO TO</button><button onclick="del('+id+')">Delete</button></div><div>'+(w.note||'')+'</div>')}
@@ -114,13 +113,7 @@ window.exp=id=>{const ts=id?tracks.filter(t=>t.id==id):tracks,ws=id?[]:wps;
 const x='<?xml version="1.0"?><gpx version="1.1" creator="BoatMap" xmlns="http://www.topografix.com/GPX/1/1">'+ws.map(w=>'<wpt lat="'+w.lat+'" lon="'+w.lng+'"><name>'+w.name.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</name><desc>'+(w.note||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</desc></wpt>').join('')+ts.map(t=>'<trk><name>'+t.name.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</name><trkseg>'+t.pts.map(p=>'<trkpt lat="'+p[0]+'" lon="'+p[1]+'"/>').join('')+'</trkseg></trk>').join('')+'</gpx>';
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download='boatmap.gpx';a.click()};
 // ---- controls ----
-$('bLay').onclick=()=>{map.removeLayer(layers[li]);li=(li+1)%3;map.addLayer(layers[li]);sv('layer',li);$('bLay').innerHTML=['SAT','STREET','TOPO'][li]+'<br>layer'};
 $('bFol').onclick=()=>{follow=true;$('bFol').classList.add('on');if(pos)map.setView(pos)};
-$('bNight').onclick=()=>document.body.classList.toggle('night');
-$('bUnit').onclick=()=>{kn=!kn;sv('kn',kn);$('uL').textContent='SPEED '+(kn?'kn':'mph')};$('uL').textContent='SPEED '+(kn?'kn':'mph');
-$('bAnc').onclick=()=>{if(anchor){anchor=null;map.removeLayer(ancCircle);$('bAnc').classList.remove('on');return}
-if(!pos){ring('Need a GPS fix first');return}const r=parseFloat(prompt('Alarm radius in feet:','100'));if(!r)return;anchor={c:pos,r:r/3.281};ancCircle=L.circle(pos,{radius:anchor.r,color:'#e74c3c'}).addTo(map);$('bAnc').classList.add('on')};
-$('bMea').onclick=()=>{measure=!measure;$('bMea').classList.toggle('on',measure);mpts=[];ml.setLatLngs([])};
 map.on('click',e=>{if(!measure)return;mpts.push([e.latlng.lat,e.latlng.lng]);ml.setLatLngs(mpts);$('pos').textContent='Measured: '+fd(tot(mpts))});
 // ---- offline download ----
 const tx=(lat,lng,z)=>[Math.floor((lng+180)/360*2**z),Math.floor((1-Math.log(Math.tan(rad(lat))+1/Math.cos(rad(lat)))/Math.PI)/2*2**z)];
